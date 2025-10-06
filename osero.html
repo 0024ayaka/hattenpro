@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>オセロゲーム</title>
+<style>
+  body {
+    font-family: sans-serif;
+    text-align: center;
+    margin: 20px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 50px);
+    grid-template-rows: repeat(8, 50px);
+    gap: 2px;
+    margin: 20px auto;
+    width: 416px;
+    background-color: #006400;
+    border: 3px solid #004000;
+  }
+  .cell {
+    background-color: #008000;
+    border-radius: 4px;
+    cursor: pointer;
+    position: relative;
+  }
+  .cell:hover {
+    filter: brightness(1.2);
+  }
+  .disk {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin: 5px auto;
+    box-shadow: inset 2px 2px 5px rgba(0,0,0,0.4);
+  }
+  .black {
+    background-color: black;
+  }
+  .white {
+    background-color: white;
+  }
+  #info {
+    margin-top: 10px;
+    font-size: 18px;
+  }
+  #score {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+</style>
+</head>
+<body>
+<h1>オセロゲーム</h1>
+<div id="board"></div>
+<div id="info"></div>
+<div id="score"></div>
+
+<script>
+  const boardSize = 8;
+  const EMPTY = 0, BLACK = 1, WHITE = 2;
+  let board = [];
+  let currentPlayer = BLACK;
+
+  // 方向ベクトル（8方向）
+  const directions = [
+    [-1, -1], [-1, 0], [-1, 1],
+    [ 0, -1],          [ 0, 1],
+    [ 1, -1], [ 1, 0], [ 1, 1]
+  ];
+
+  const boardDiv = document.getElementById("board");
+  const infoDiv = document.getElementById("info");
+  const scoreDiv = document.getElementById("score");
+
+  // 初期化
+  function initBoard() {
+    board = Array(boardSize).fill(null).map(() => Array(boardSize).fill(EMPTY));
+    // 初期の4つの石
+    board[3][3] = WHITE;
+    board[4][4] = WHITE;
+    board[3][4] = BLACK;
+    board[4][3] = BLACK;
+  }
+
+  // 盤面を描画
+  function drawBoard() {
+    boardDiv.innerHTML = "";
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+
+        if (board[r][c] === BLACK || board[r][c] === WHITE) {
+          const disk = document.createElement("div");
+          disk.classList.add("disk");
+          disk.classList.add(board[r][c] === BLACK ? "black" : "white");
+          cell.appendChild(disk);
+        }
+
+        cell.addEventListener("click", () => onCellClick(r, c));
+        boardDiv.appendChild(cell);
+      }
+    }
+    updateInfo();
+  }
+
+  // 指定の位置に石が置けるか確認
+  function canPutDisk(row, col, player) {
+    if (board[row][col] !== EMPTY) return false;
+
+    for (const [dr, dc] of directions) {
+      let r = row + dr;
+      let c = col + dc;
+      let foundOpponent = false;
+
+      while (r >= 0 && r < boardSize && c >= 0 && c < boardSize) {
+        if (board[r][c] === EMPTY) break;
+        if (board[r][c] === player) {
+          if (foundOpponent) return true;
+          else break;
+        } else {
+          foundOpponent = true;
+        }
+        r += dr;
+        c += dc;
+      }
+    }
+    return false;
+  }
+
+  // 石を置く＆ひっくり返す
+  function putDisk(row, col, player) {
+    if (!canPutDisk(row, col, player)) return false;
+    board[row][col] = player;
+
+    for (const [dr, dc] of directions) {
+      let r = row + dr;
+      let c = col + dc;
+      let disksToFlip = [];
+
+      while (r >= 0 && r < boardSize && c >= 0 && c < boardSize) {
+        if (board[r][c] === EMPTY) {
+          disksToFlip = [];
+          break;
+        }
+        if (board[r][c] === player) {
+          break;
+        }
+        disksToFlip.push([r, c]);
+        r += dr;
+        c += dc;
+      }
+
+      if (r >= 0 && r < boardSize && c >= 0 && c < boardSize && board[r][c] === player) {
+        for (const [fr, fc] of disksToFlip) {
+          board[fr][fc] = player;
+        }
+      }
+    }
+    return true;
+  }
+
+  // 次のプレイヤーに交代
+  function switchPlayer() {
+    currentPlayer = (currentPlayer === BLACK) ? WHITE : BLACK;
+  }
+
+  // 置ける場所があるか調べる
+  function hasValidMoves(player) {
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        if (canPutDisk(r, c, player)) return true;
+      }
+    }
+    return false;
+  }
+
+  // クリック処理
+  function onCellClick(row, col) {
+    if (putDisk(row, col, currentPlayer)) {
+      switchPlayer();
+      if (!hasValidMoves(currentPlayer)) {
+        switchPlayer();
+        if (!hasValidMoves(currentPlayer)) {
+          // ゲーム終了
+          showResult();
+          return;
+        }
+        alert("相手は置ける場所がありません。あなたのターンが続きます。");
+      }
+      drawBoard();
+    } else {
+      alert("そこには置けません。");
+    }
+  }
+
+  // スコア計算
+  function countDisks() {
+    let blackCount = 0;
+    let whiteCount = 0;
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        if (board[r][c] === BLACK) blackCount++;
+        else if (board[r][c] === WHITE) whiteCount++;
+      }
+    }
+    return { black: blackCount, white: whiteCount };
+  }
+
+  // 情報更新
+  function updateInfo() {
+    const scores = countDisks();
+    infoDiv.textContent = `現在のターン: ${currentPlayer === BLACK ? "黒" : "白"}`;
+    scoreDiv.textContent = `黒: ${scores.black}  白: ${scores.white}`;
+  }
+
+  // 結果表示
+  function showResult() {
+    const scores = countDisks();
+    let msg = `ゲーム終了！\n黒: ${scores.black}  白: ${scores.white}\n`;
+    if (scores.black > scores.white) msg += "黒の勝ち！";
+    else if (scores.white > scores.black) msg += "白の勝ち！";
+    else msg += "引き分け！";
+    alert(msg);
+  }
+
+  initBoard();
+  drawBoard();
+</script>
+</body>
+</html>
